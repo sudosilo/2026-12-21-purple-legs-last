@@ -28,15 +28,16 @@ button:focus-visible{outline:3px solid var(--rust);outline-offset:1px}
 #cogs small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 #hint{position:absolute;left:8px;right:8px;top:8px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px;text-align:left;width:auto;touch-action:manipulation}
 #hint::after{content:'Hide';float:right;margin-left:12px;color:var(--rust);font-weight:600}
-#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 150px);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 160px);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 #side{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:8px}
+#modes{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:8px}
+#modes button{padding:0 10px;font-size:14px;min-width:62px}
 #side button{padding:0 10px;font-size:14px;min-width:62px}
-#tools{display:flex;gap:6px;overflow-x:auto;padding:8px;border-top:1px solid var(--line);scrollbar-width:none;flex:none}
-#tools::-webkit-scrollbar{display:none}
-#tools button{flex:none;width:72px;padding:5px 2px;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:3px}
-#tools canvas{width:36px;height:36px}
-#tools button[aria-pressed=true]{background:#ffe9db;border-color:var(--rust);box-shadow:inset 0 0 0 1px var(--rust);font-weight:700}
+#tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px;border-top:1px solid var(--line);flex:none}
+#tools button{padding:4px 0;font-size:clamp(10.5px,3vw,12px);letter-spacing:-.02em;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:2px}
+#tools canvas{width:34px;height:34px}
+#tools button[aria-pressed=true],#modes button[aria-pressed=true]{background:#ffe9db;border-color:var(--rust);box-shadow:inset 0 0 0 1px var(--rust);font-weight:700}
 #panel{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--paper);border-top:2px solid var(--ink);border-radius:16px 16px 0 0;padding:14px 16px 18px;z-index:5;user-select:text}
 #panel h2{margin:0;font-size:20px}
 #panel p{margin:6px 0 10px}
@@ -52,7 +53,7 @@ button:focus-visible{outline:3px solid var(--rust);outline-offset:1px}
 .up b{display:block}
 .up span{font-size:14px;color:var(--mute)}
 button:disabled{opacity:.5;cursor:default}
-@media (min-width:900px){#panel{left:auto;right:12px;bottom:12px;width:400px;border:2px solid var(--ink);border-radius:16px}#tools{justify-content:center}}
+@media (min-width:900px){#panel{left:auto;right:12px;bottom:12px;width:400px;border:2px solid var(--ink);border-radius:16px}#tools{grid-template-columns:repeat(11,76px);justify-content:center}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -65,7 +66,7 @@ button:disabled{opacity:.5;cursor:default}
   <div id="stage">
     <canvas id="c" aria-label="Factory floor"></canvas>
     <button id="hint"></button>
-    <div id="side"><button id="undo">Undo</button><button id="rot">Turn</button></div>
+    <div id="modes"></div><div id="side"><button id="undo">Undo</button><button id="rot">Turn</button></div>
     <div id="toast" role="status"></div>
     <section id="panel" hidden></section>
   </div>
@@ -89,14 +90,15 @@ const M={
  sort:{n:'Sorter',col:'#5aa1a8',d:'Whatever you pick here goes out the sides. Everything else goes straight, and so does the overflow when the sides are full. End the line at a Crusher and it never jams.'},
  crush:{n:'Crusher',col:'#a7aeb2',d:'Destroys anything you feed it. No questions, no paperwork.'},
  press:{n:'Press',col:'#d2694f',d:'Three of a kind go in, one better one comes out. It only works on one kind of part at a time.'},
- cross:{n:'Crossover',col:'#93a0a6',d:'Lets two lines cross without touching. Dragging a belt straight across another one makes this for you.'},
+ cross:{n:'Crossover',s:'Cross',col:'#93a0a6',d:'Lets two lines cross without touching. Dragging a belt straight across another one makes this for you.'},
  split:{n:'Splitter',col:'#7f9ec4',d:'Deals items out evenly to the front and both sides.'},
  weld:{n:'Welder',col:'#e3b63c',d:'Joins one part to a torso. Feed it a torso and a head, arms or legs, Built or better.'},
  chest:{n:'Chest',col:'#b5834e',d:'Holds 300 items. Tap a stack to choose what comes out the front.'},
  walk:{n:'Walkway',col:'#cbb489',d:'For robots with legs. Slower than a belt, and it pays 1 extra cog for each tile walked, up to 12.'},
  paint:{n:'Painter',col:'#9d7cc9',d:'Paints parts. On a robot it only paints what is still bare.'}
 };
-const ORDER=['belt','harv','sort','crush','press','cross','split','weld','chest','walk','paint'];
+/* ORANGE PHONE EDIT: every machine is in the menu from the start */
+const ORDER=['harv','belt','sort','press','weld','chest','walk','paint','crush','split','cross'];
 const JOBS=[
  {t:'Bring me anything',n:10,m:{},u:['sort','crush'],h:'Tap Harvester, then tap a scrap pile. Then tap Belt and drag from the harvester to the ramp.',want:{p:'arm',t:1,c:0}},
  {t:'Leg scraps only',n:10,m:{p:'leg'},u:['press','cross','split'],h:'Put a Sorter in your belt and set it to Legs. Legs leave by the sides. Send those to the ramp, and end the main belt at a Crusher.',want:{p:'leg',t:1,c:0}},
@@ -229,11 +231,10 @@ function ramp(it,x,y,d){
   S0.cogs+=worth(it);if(it.b)S0.out++;
   if(walkers.length<40)walkers.push({it,x:x+.5-DX[d]*.5,y:y+.5-DY[d]*.5,a:0});
   const j=jobAt(S0.job);if(fits(j.m,it)){S0.got++;if(S0.got>=j.n){S0.job++;S0.got=0;S0.cogs+=25+S0.job*10;
-    if(j.u.length){toast('Job done. New: '+j.u.map(u=>M[u].n).join(', '));tools()}else toast('Job done. The next customer is already complaining.');hintOn();save()}}
+    toast('Job done. The next customer is already complaining.');hintOn();save()}}
   hudDirty=true;return true}
 
 /* ---------- building ---------- */
-function unlocked(){const u=new Set(['belt','harv']);for(let i=0;i<Math.min(S0.job,JOBS.length);i++)JOBS[i].u.forEach(k=>u.add(k));return u}
 const last={f:'leg',ft:0,over:true,goal:2,c:3};
 function make(t,x,y,d){const e={t,x,y,d,tm:0,stuck:0,out:[]};
   if(t==='sort'){e.f=last.f;e.ft=last.ft;e.over=last.over}if(t==='split')e.rr=0;if(t==='press'){e.goal=last.goal;e.bin=[0,0,0]}
@@ -351,7 +352,7 @@ function draw(){
   for(const e of vis)if(!isLine(e.t)&&e.t!=='cross'){g.setTransform(z,0,0,z,ox+e.x*z,oy+e.y*z);machine(g,e,clock)}
   g.setTransform(dpr,0,0,dpr,0,0);g.textAlign='center';g.textBaseline='middle';
   const sx=x=>(x-cam.x)*cam.z+W/2,sy=y=>(y-cam.y)*cam.z+H/2;
-  for(const[x,y,q]of pileTags)tag(g,sx(x+.5),sy(y-(q===1?2:2.6)),PQ[q]+' scrap');
+  for(const[x,y,q]of pileTags)if(!at(x,y-2)&&!at(x,y-3))tag(g,sx(x+.5),sy(y-(q===1?2:2.6)),PQ[q]+' scrap');
   tag(g,sx(.5),sy(2.45),'ramp');
   if(cam.z>22)for(const e of vis){
     const o=e.t==='sort'||e.t==='split'?e.hold:e.out&&e.out[0];
@@ -420,8 +421,9 @@ function icon(c,t){c.width=c.height=108;const g=c.getContext('2d');g.scale(108,1
   if(t==='hand'){g.strokeStyle=INK;g.fillStyle='#fff';g.lineWidth=.06;g.lineJoin='round';poly(g,[.28,.12,.28,.8,.45,.64,.57,.9,.7,.84,.58,.58,.8,.56]);g.fill();g.stroke()}
   else if(t==='erase'){g.strokeStyle='#c4501b';g.lineWidth=.13;g.lineCap='round';g.beginPath();g.moveTo(.24,.24);g.lineTo(.76,.76);g.moveTo(.76,.24);g.lineTo(.24,.76);g.stroke()}
   else{const e=make(t,0,0,dir);machine(g,e,.1)}}
-function tools(){const u=unlocked(),n=$('tools'),sc=n.scrollLeft;n.textContent='';for(const t of['hand','erase',...ORDER.filter(k=>u.has(k))]){const b=document.createElement('button'),c=document.createElement('canvas');icon(c,t);b.append(c,t==='hand'?'Look':t==='erase'?'Erase':M[t].n);b.dataset.t=t;b.setAttribute('aria-pressed',t===tool);b.onclick=()=>pick(t);n.append(b)}n.scrollLeft=sc}
-function pick(t){tool=t;hover=null;closeP();for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t===t);if(M[t])$('hint').textContent=M[t].d,$('hint').hidden=false;else hintOn()}
+function tools(){const n=$('tools'),m=$('modes');n.textContent=m.textContent='';
+  for(const t of['hand','erase',...ORDER]){const b=document.createElement('button'),mode=!M[t];if(!mode){const c=document.createElement('canvas');icon(c,t);b.append(c)}b.append(mode?(t==='hand'?'Look':'Erase'):M[t].s||M[t].n);b.dataset.t=t;b.setAttribute('aria-pressed',t===tool);b.onclick=()=>pick(t);(mode?m:n).append(b)}}
+function pick(t){tool=t;hover=null;closeP();for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-pressed',b.dataset.t===t);if(M[t])$('hint').textContent=M[t].d,$('hint').hidden=false;else hintOn()}
 function closeP(){$('panel').hidden=true;sel=null;live=null}
 let live=null;
 function el(t,a,...k){const e=document.createElement(t);for(const p in a||{})p==='on'?e.onclick=a.on:p==='cls'?e.className=a.cls:e.setAttribute(p,a[p]);e.append(...k);return e}
@@ -461,7 +463,7 @@ function tick(){if(dirty)rebuild();clock+=DT;for(const L of lines)stepLine(L,DT)
   for(let i=walkers.length;i--;){walkers[i].a+=DT/1.1;if(walkers[i].a>=1)walkers.splice(i,1)}}
 function frame(t){const d=Math.min(.2,(t-pt)/1000||0);pt=t;acc+=d;sv+=d;while(acc>=DT){tick();acc-=DT}if(dirty)rebuild();draw();if(hudDirty)hud();if(live)live();if(sv>8){sv=0;save()}requestAnimationFrame(frame)}
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
-size();cam.z=36;cam.y=-9.4+(H/2-100)/36;load();tools();hintOn();requestAnimationFrame(frame);
+size();cam.z=Math.max(24,Math.min(36,(H-100)/12));cam.y=-9.4+(H/2-100)/cam.z;load();tools();hintOn();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
